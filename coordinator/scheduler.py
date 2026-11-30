@@ -129,11 +129,12 @@ class Scheduler:
                               deadline_at=now + TIMEOUT_S[job["model_type"]])
             if not ok:
                 continue
+            ident = json.loads(job["config_json"])
             self.publish(worker, {
                 "job_id": job["job_id"],
                 "attempt": attempt,
                 "model_type": job["model_type"],
-                "config": json.loads(job["config_json"]),
+                "config": {"seed": ident["seed"], **ident["hparams"]},
                 "primary_metric": job["primary_metric"],
             })
             self.store.event("JOB_ASSIGNED", worker, job["job_id"], {"attempt": attempt})
