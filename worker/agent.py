@@ -16,34 +16,48 @@ log = logging.getLogger("worker")
 HB_EVERY_S = 5
 
 
-def send(prod: Producer, topic: str, payload: dict, key: str) -> None:
-    prod.produce(topic, json.dumps(payload).encode(), key=key.encode())
-    prod.poll(0)
+def send(prod: Producer, prod_lock: threading.Lock, topic: str, payload: dict, key: str) -> None:
+    with prod_lock:
+        prod.produce(topic, json.dumps(payload).encode(), key=key.encode())
+        prod.poll(0)
 
 
-def heartbeat_loop(worker: str, prod: Producer, state: dict, lock: threading.Lock) -> None:
+def heartbeat_loop(
+    worker: str,
+    prod: Producer,
+    prod_lock: threading.Lock,
+    state: dict,
+    state_lock: threading.Lock,
+) -> None:
     while True:
-        with lock:
-            payload = {"worker": worker, "job_id": state["job_id"],
-                       "progress": state["progress"], "ts": time.time()}
-        send(prod, "heartbeats", payload, worker)
+        with state_lock:
+            payload = {
+                "worker": worker,
+                "job_id": state["job_id"],
+                "progress": state["progress"],
+                "ts": time.time(),
+            }
+        send(prod, prod_lock, "heartbeats", payload, worker)
         time.sleep(HB_EVERY_S)
 
 
 def build_cfg(config: dict) -> dict:
-    """La identidad canónica trae hparams y seed; el pipeline espera un dict plano."""
-    return {"seed": config["seed"], **config["hparams"]}
+    """Soporta config ya aplanada desde scheduler o estructura canónica con 'hparams'."""
+    if "hparams" in config and isinstance(config["hparams"], dict):
+        return {"seed": config["seed"], **config["hparams"]}
+    return dict(config)
 
 
-def run_job(job: dict, worker: str, state: dict, lock: threading.Lock) -> dict:
+def run_job(job: dict, worker: str, state: dict, state_lock: threading.Lock) -> dict:
     base = {"job_id": job["job_id"], "worker": worker, "attempt": job["attempt"]}
 
     def progress(p: float) -> None:
-        with lock:
+        with state_lock:
             state["progress"] = float(p)
 
     try:
-        out = REGISTRY[job["model_type"]].run(build_cfg(job["config"]), job["job_id"], progress)
+        cfg = build_cfg(job["config"])
+        out = REGISTRY[job["model_type"]].run(cfg, job["job_id"], progress)
         return {**base, "ok": True, "metrics": out["metrics"], "artifact": out["artifact_path"]}
     except (ValueError, KeyError) as e:  # configuración o datos inválidos: error permanente
         log.error("job %s inválido: %s", job["job_id"], e)
@@ -71,8 +85,13 @@ def main() -> None:
     cons.subscribe([f"jobs.{worker}"])
 
     state = {"job_id": None, "progress": 0.0}
-    lock = threading.Lock()
-    threading.Thread(target=heartbeat_loop, args=(worker, prod, state, lock), daemon=True).start()
+    state_lock = threading.Lock()
+    prod_lock = threading.Lock()
+    threading.Thread(
+        target=heartbeat_loop,
+        args=(worker, prod, prod_lock, state, state_lock),
+        daemon=True,
+    ).start()
     log.info("worker %s escuchando jobs.%s", worker, worker)
 
     while True:
@@ -84,15 +103,16 @@ def main() -> None:
             continue
 
         job = json.loads(m.value())
-        with lock:
+        with state_lock:
             state.update(job_id=job["job_id"], progress=0.0)
 
-        result = run_job(job, worker, state, lock)
-        send(prod, "results", result, job["job_id"])
-        prod.flush(10)
+        result = run_job(job, worker, state, state_lock)
+        send(prod, prod_lock, "results", result, job["job_id"])
+        with prod_lock:
+            prod.flush(10)
         cons.commit(message=m, asynchronous=False)
 
-        with lock:
+        with state_lock:
             state.update(job_id=None, progress=0.0)
 
 
