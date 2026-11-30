@@ -1,5 +1,4 @@
-experiments/run_baseline.py
-python
+
 """Baseline no distribuido: ejecuta el grid secuencialmente en este proceso y mide T_base."""
 import argparse
 import json
