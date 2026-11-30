@@ -6,6 +6,11 @@ __pycache__/
 venv/
 .env
 
+# Archivos de entorno locales
+kafka.*.env
+master.env
+docker/*.env
+
 # Datos, dataset v1.0-mini, recortes, modelos, checkpoints y BD
 data/
 *.db
