@@ -38,7 +38,7 @@ ALLOWED_METRICS = {
 }
 
 RULES = {
-    "LINEAR_REGRESSION": {"alpha": "nonneg", "normalize": "any"},
+    "LINEAR_REGRESSION": {"regressor": "reg", "alpha": "pos", "normalize": "any"},
     "MLP": {"hidden_layers": "layers", "learning_rate": "pos", "epochs": "pos_int"},
     "CNN": {"filters": "pos_int", "conv_layers": "pos_int", "learning_rate": "pos",
             "epochs": "pos_int", "image_size": "size"},
@@ -51,6 +51,8 @@ def _check(model, field, kind, values):
     if not values:
         raise ValueError(f"{model}.{field} no puede estar vacío")
     for v in values:
+        if kind == "reg" and v not in ("ridge", "lasso"):
+            raise ValueError(f"{model}.{field} debe ser 'ridge' o 'lasso'")
         if kind == "nonneg" and not v >= 0:
             raise ValueError(f"{model}.{field} debe ser >= 0")
         if kind == "pos" and not v > 0:
