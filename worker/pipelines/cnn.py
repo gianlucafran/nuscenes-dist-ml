@@ -6,7 +6,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 
 from . import common as C
 
@@ -103,6 +103,8 @@ def run(cfg: dict, job_id: str, progress) -> dict:
     metrics = {
         "accuracy": float(accuracy_score(y_va, pred)),
         "macro_f1": float(f1_score(y_va, pred, average="macro")),
+        "confusion": confusion_matrix(y_va, pred, labels=list(range(len(classes)))).tolist(),
+        "classes": [str(c) for c in classes],
     }
 
     artifact = {
