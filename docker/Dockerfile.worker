@@ -1,4 +1,7 @@
-FROM python:3.11-slim
+# Imagen única para coordinador, workers, baseline y benchmark.
+# Base: Python 3.11 con versión fija (no latest). El sistema operativo del
+# host (Ubuntu 26.04.1) no cambia el intérprete dentro del contenedor.
+FROM python:3.11.9-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -9,7 +12,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY docker/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+
+# Dependencias sin torch
+RUN pip install --no-cache-dir -r requirements.txt
+
+# PyTorch solo CPU, según arquitectura:
+#  - x86_64: rueda +cpu del índice de PyTorch
+#  - aarch64 (Joshua, VM arm64 en macOS): rueda de PyPI, que es CPU
+RUN if [ "$(uname -m)" = "aarch64" ]; then \
+      pip install --no-cache-dir torch==2.4.1 ; \
+    else \
+      pip install --no-cache-dir torch==2.4.1+cpu --extra-index-url https://download.pytorch.org/whl/cpu ; \
+    fi
 
 COPY proto/ ./proto/
 RUN mkdir -p gen && python -m grpc_tools.protoc -I proto --python_out=gen --grpc_python_out=gen proto/trainer.proto
