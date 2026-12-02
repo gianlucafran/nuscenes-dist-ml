@@ -9,12 +9,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     NUSC_DATA=/data \
     TORCH_THREADS=2
 
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    make \
+    gcc \
+    g++ \
+    libfreetype6-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY docker/requirements.txt ./requirements.txt
 
-# Dependencias sin torch
-RUN pip install --no-cache-dir -r requirements.txt
+# Dependencias base
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 
 # PyTorch solo CPU, según arquitectura:
 #  - x86_64: rueda +cpu del índice de PyTorch

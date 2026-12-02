@@ -38,7 +38,7 @@ ALLOWED_METRICS = {
 }
 
 RULES = {
-    "LINEAR_REGRESSION": {"regressor": "reg", "alpha": "pos", "normalize": "any"},
+    "LINEAR_REGRESSION": {"alpha": "pos", "normalize": "any"},
     "MLP": {"hidden_layers": "layers", "learning_rate": "pos", "epochs": "pos_int"},
     "CNN": {"filters": "pos_int", "conv_layers": "pos_int", "learning_rate": "pos",
             "epochs": "pos_int", "image_size": "size"},
