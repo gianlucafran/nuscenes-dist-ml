@@ -10,10 +10,10 @@ log = logging.getLogger("scheduler")
 
 # Bulkhead: capacidad máxima por nodo
 WORKERS = {
-    "sergio": {"max_jobs": 2, "max_cnn": 1},
-    "joshua": {"max_jobs": 1, "max_cnn": 1},
-    "karina": {"max_jobs": 1, "max_cnn": 1},
-    "patsy":  {"max_jobs": 1, "max_cnn": 1},
+    "joshua":        {"max_jobs": 1, "max_cnn": 1},
+    "fabrizio":      {"max_jobs": 2, "max_cnn": 1},
+    "raquel_lenovo": {"max_jobs": 1, "max_cnn": 1},
+    "raquel_main":   {"max_jobs": 1, "max_cnn": 1},
 }
 TIMEOUT_S = {"LINEAR_REGRESSION": 120, "MLP": 900, "CNN": 3600}
 HEARTBEAT_TTL_S = 15
